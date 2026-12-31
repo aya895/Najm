@@ -148,6 +148,8 @@ export type SignUpInput = {
   email: string;
   password: string;
   displayName?: string | null;
+  /** Where the auth provider should send the visitor after e-mail confirmation. */
+  emailRedirectTo?: string | null;
 };
 
 export type SignInInput = {

@@ -29,10 +29,12 @@ function loginRedirect(request: NextRequest): NextResponse {
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl;
 
+  const explicitBackend = process.env.SKY_BACKEND?.trim().toLowerCase();
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
   const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
 
-  if (supabaseUrl && supabaseKey) {
+  // Respect SKY_BACKEND=local even when Supabase credentials happen to be present in the env.
+  if (explicitBackend !== "local" && supabaseUrl && supabaseKey) {
     let response = NextResponse.next({ request });
     const supabase = createServerClient(supabaseUrl, supabaseKey, {
       cookies: {

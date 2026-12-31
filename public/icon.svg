@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#070b22"/>
+      <stop offset="0.5" stop-color="#0b1434"/>
+      <stop offset="1" stop-color="#060a1f"/>
+    </linearGradient>
+    <radialGradient id="bg-glow" cx="512" cy="530" r="440" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1d3a86" stop-opacity="0.55"/>
+      <stop offset="0.55" stop-color="#14265c" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#0a1028" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="orbit" x1="190" y1="170" x2="840" y2="860" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7d92ff"/>
+      <stop offset="0.5" stop-color="#5d74f2"/>
+      <stop offset="1" stop-color="#4858d8"/>
+    </linearGradient>
+    <radialGradient id="planet" cx="0.37" cy="0.31" r="0.78">
+      <stop offset="0" stop-color="#fff9e3"/>
+      <stop offset="0.22" stop-color="#fbe6a6"/>
+      <stop offset="0.48" stop-color="#ecc370"/>
+      <stop offset="0.68" stop-color="#b98e5a"/>
+      <stop offset="0.84" stop-color="#5c5687"/>
+      <stop offset="1" stop-color="#232a5e"/>
+    </radialGradient>
+    <linearGradient id="ring" x1="190" y1="650" x2="800" y2="390" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#c9d0ff"/>
+      <stop offset="0.45" stop-color="#eef0ff"/>
+      <stop offset="1" stop-color="#d4d9ff"/>
+    </linearGradient>
+    <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="14"/>
+    </filter>
+    <filter id="star-glow" x="-150%" y="-150%" width="400%" height="400%">
+      <feGaussianBlur stdDeviation="16"/>
+    </filter>
+    <clipPath id="round">
+      <rect x="0" y="0" width="1024" height="1024" rx="228" ry="228"/>
+    </clipPath>
+    <clipPath id="front-half">
+      <rect x="-420" y="0" width="840" height="180"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#round)">
+    <rect x="0" y="0" width="1024" height="1024" fill="url(#bg)"/>
+    <circle cx="512" cy="528" r="440" fill="url(#bg-glow)"/>
+
+    <!-- outer orbit ring -->
+    <circle cx="512" cy="512" r="338" fill="none" stroke="#4f66ec" stroke-width="24" opacity="0.45" filter="url(#soft)"/>
+    <circle cx="512" cy="512" r="338" fill="none" stroke="url(#orbit)" stroke-width="22"/>
+
+    <!-- background stars -->
+    <g fill="#e9edff">
+      <circle cx="470" cy="250" r="7" opacity="0.85"/>
+      <circle cx="336" cy="322" r="6" opacity="0.75"/>
+      <circle cx="238" cy="440" r="13" opacity="0.95"/>
+      <circle cx="286" cy="300" r="5" opacity="0.55"/>
+      <circle cx="396" cy="248" r="5" opacity="0.5"/>
+      <circle cx="780" cy="640" r="6" opacity="0.7"/>
+      <circle cx="742" cy="606" r="5" opacity="0.55"/>
+      <circle cx="612" cy="700" r="10" opacity="0.9"/>
+      <circle cx="460" cy="676" r="6" opacity="0.65"/>
+      <circle cx="272" cy="604" r="5" opacity="0.5"/>
+      <circle cx="806" cy="420" r="5" opacity="0.5"/>
+    </g>
+    <g fill="#8fb2ff">
+      <circle cx="430" cy="574" r="4" opacity="0.65"/>
+      <circle cx="700" cy="690" r="4" opacity="0.55"/>
+      <circle cx="342" cy="692" r="4" opacity="0.5"/>
+    </g>
+
+    <!-- planet + tilted ring -->
+    <g transform="translate(512 540) rotate(-22)">
+      <ellipse cx="0" cy="0" rx="286" ry="80" fill="none" stroke="url(#ring)" stroke-width="42" opacity="0.96"/>
+    </g>
+    <circle cx="512" cy="540" r="150" fill="url(#planet)"/>
+    <g transform="translate(512 540) rotate(-22)">
+      <ellipse cx="0" cy="0" rx="286" ry="80" fill="none" stroke="url(#ring)" stroke-width="42" clip-path="url(#front-half)"/>
+    </g>
+
+    <!-- sparkle star on the orbit -->
+    <circle cx="752" cy="256" r="34" fill="#ffffff" opacity="0.35" filter="url(#star-glow)"/>
+    <path d="M752 186 C759 226 770 238 816 256 C770 270 759 282 752 326 C745 282 734 270 688 256 C734 238 745 226 752 186 Z" fill="#ffffff"/>
+  </g>
+  <rect x="2" y="2" width="1020" height="1020" rx="226" ry="226" fill="none" stroke="#25346f" stroke-opacity="0.55" stroke-width="4"/>
+</svg>

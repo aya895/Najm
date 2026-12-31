@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getBackend } from "@/lib/backend/server";
@@ -14,6 +15,17 @@ const passwordSchema = z
   .max(200, "That password is too long.");
 const nameSchema = z.string().trim().max(60, "Display name must be 60 characters or fewer.").optional();
 
+/** Best-effort public origin of the current request, used for auth confirmation redirects. */
+async function requestOrigin(): Promise<string | null> {
+  const headerStore = await headers();
+  const host = (headerStore.get("x-forwarded-host") ?? headerStore.get("host"))?.split(",")[0]?.trim();
+  if (!host) return null;
+  const forwardedProto = headerStore.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  const isLocal = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host);
+  const proto = forwardedProto || (isLocal ? "http" : "https");
+  return `${proto}://${host}`;
+}
+
 export async function signUpAction(_prev: AuthActionState, formData: FormData): Promise<AuthActionState> {
   const emailResult = emailSchema.safeParse(String(formData.get("email") ?? ""));
   if (!emailResult.success) return { status: "error", field: "email", message: emailResult.error.issues[0].message };
@@ -24,6 +36,8 @@ export async function signUpAction(_prev: AuthActionState, formData: FormData): 
   if (!nameResult.success)
     return { status: "error", field: "displayName", message: nameResult.error.issues[0].message };
   const next = sanitizeNextPath(String(formData.get("next") ?? ""), "/onboarding");
+  const origin = await requestOrigin();
+  const emailRedirectTo = origin ? `${origin}/auth/callback?next=${encodeURIComponent(next)}` : null;
 
   try {
     const backend = await getBackend();
@@ -31,6 +45,7 @@ export async function signUpAction(_prev: AuthActionState, formData: FormData): 
       email: emailResult.data,
       password: passwordResult.data,
       displayName: nameResult.data || null,
+      emailRedirectTo,
     });
     if (result.needsEmailConfirmation) {
       return {

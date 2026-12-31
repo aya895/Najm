@@ -18,6 +18,11 @@ export default async function LoginPage({
   const params = await searchParams;
   const rawNext = Array.isArray(params.next) ? params.next[0] : params.next;
   const next = sanitizeNextPath(rawNext, "/observatory");
+  const rawError = Array.isArray(params.error) ? params.error[0] : params.error;
+  const notice =
+    rawError === "confirmation"
+      ? "That confirmation link is invalid or has expired. Try signing in, or create a new account."
+      : null;
 
   const backend = await getBackend();
   const user = await backend.auth.getUser();
@@ -28,7 +33,7 @@ export default async function LoginPage({
       title="Sign in to your observatory"
       subtitle="Pick up where you left off: unlocked objects, badges, favorites and saved celestial events."
     >
-      <LoginForm next={next} />
+      <LoginForm next={next} notice={notice} />
     </AuthShell>
   );
 }

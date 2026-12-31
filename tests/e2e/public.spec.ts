@@ -133,4 +133,26 @@ test.describe("Guest experience", () => {
     await expect(error).toContainText("Incorrect e-mail or password.");
     await expect(page).toHaveURL(/\/login/);
   });
+
+  test("app icons are served and confirmation errors show a helpful notice", async ({ page, request }) => {
+    const html = await (await request.get("/")).text();
+    expect(html).toMatch(/<link rel="icon"[^>]*href="\/favicon\.ico[^"]*"/);
+    expect(html).toMatch(/<link rel="icon"[^>]*href="\/icon\.png[^"]*"/);
+    expect(html).toMatch(/<link rel="apple-touch-icon"[^>]*href="\/apple-icon\.png[^"]*"/);
+
+    for (const [path, contentType] of [
+      ["/favicon.ico", "image/x-icon"],
+      ["/icon.png", "image/png"],
+      ["/apple-icon.png", "image/png"],
+    ] as const) {
+      const response = await request.get(path);
+      expect(response.status()).toBe(200);
+      expect(response.headers()["content-type"]).toContain(contentType);
+      expect((await response.body()).byteLength).toBeGreaterThan(100);
+    }
+
+    await page.goto("/login?error=confirmation&next=%2Fobservatory");
+    await expect(page.getByTestId("auth-notice")).toContainText("confirmation link is invalid or has expired");
+    await expect(page.getByTestId("login-form")).toBeVisible();
+  });
 });

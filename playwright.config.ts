@@ -37,5 +37,6 @@ export default defineConfig({
         url: baseURL,
         reuseExistingServer: true,
         timeout: 240_000,
+        env: { SKY_BACKEND: "local" },
       },
 });

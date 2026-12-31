@@ -11,7 +11,7 @@ import { signInAction } from "../actions";
 import { PasswordField } from "./password-field";
 
 /** Sign-in form backed by the `signInAction` Server Action. Redirects to `next` on success. */
-export function LoginForm({ next }: { next: string }) {
+export function LoginForm({ next, notice }: { next: string; notice?: string | null }) {
   const [state, formAction, pending] = useActionState(signInAction, initialAuthState);
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -20,6 +20,16 @@ export function LoginForm({ next }: { next: string }) {
   return (
     <form action={formAction} className="space-y-5" noValidate data-testid="login-form">
       <input type="hidden" name="next" value={next} />
+
+      {notice && !error && (
+        <div
+          role="status"
+          data-testid="auth-notice"
+          className="rounded-xl bg-cyan/10 px-3.5 py-3 text-sm leading-6 text-ink-2"
+        >
+          {notice}
+        </div>
+      )}
 
       {error && (
         <div

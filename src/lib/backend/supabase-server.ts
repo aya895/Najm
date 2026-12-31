@@ -9,7 +9,6 @@ import {
   BackendError,
   type AuthResult,
   type AuthUser,
-  type BackendErrorCode,
   type ObjectProgress,
   type Profile,
   type ProfilePatch,
@@ -25,37 +24,7 @@ import {
   type SignUpInput,
   type SkyBackend,
 } from "./types";
-
-const KNOWN_CODES: BackendErrorCode[] = [
-  "UNAUTHENTICATED",
-  "LEVEL_LOCKED",
-  "NOT_EXPLORED",
-  "NOT_FOUND",
-  "INVALID_INPUT",
-  "EMAIL_TAKEN",
-  "INVALID_CREDENTIALS",
-  "WEAK_PASSWORD",
-  "PROVIDER_ERROR",
-];
-
-/** Convert an RPC/PostgREST error (`'CODE: message'`) into a typed BackendError. */
-export function mapSupabaseError(error: unknown, fallback: BackendErrorCode = "PROVIDER_ERROR"): BackendError {
-  if (error instanceof BackendError) return error;
-  const raw = error as { message?: string; code?: string; details?: string } | null;
-  const message = raw?.message ?? "The request could not be completed. Check your connection and try again.";
-  const match = /^([A-Z_]+):\s*([\s\S]*)$/.exec(message);
-  if (match && (KNOWN_CODES as string[]).includes(match[1])) {
-    const code = match[1] as BackendErrorCode;
-    const details: Record<string, unknown> = {};
-    const levelMatch = /Level (\d+)/.exec(match[2]);
-    if (code === "LEVEL_LOCKED" && levelMatch) details.requiredLevel = Number(levelMatch[1]);
-    return new BackendError(code, match[2], details);
-  }
-  if (raw?.code === "PGRST116") return new BackendError("NOT_FOUND", "Not found.");
-  if (raw?.code === "23505") return new BackendError("INVALID_INPUT", "That record already exists.");
-  if (raw?.code === "23503") return new BackendError("NOT_FOUND", "Related record not found.");
-  return new BackendError(fallback, message);
-}
+import { mapSupabaseAuthError, mapSupabaseError } from "./supabase-errors";
 
 async function createSupabaseServerClient(): Promise<SupabaseClient> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -157,16 +126,12 @@ export class SupabaseBackend implements SkyBackend {
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
-        options: { data: { display_name: input.displayName?.trim() || null } },
+        options: {
+          data: { display_name: input.displayName?.trim() || null },
+          ...(input.emailRedirectTo ? { emailRedirectTo: input.emailRedirectTo } : {}),
+        },
       });
-      if (error) {
-        const msg = error.message.toLowerCase();
-        if (msg.includes("already registered") || msg.includes("already exists")) {
-          throw new BackendError("EMAIL_TAKEN", "An account with this e-mail already exists.");
-        }
-        if (msg.includes("password")) throw new BackendError("WEAK_PASSWORD", error.message);
-        throw mapSupabaseError(error);
-      }
+      if (error) throw mapSupabaseAuthError(error, "signUp");
       if (!data.user) throw new BackendError("PROVIDER_ERROR", "Sign-up failed. Please try again.");
       if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
         throw new BackendError("EMAIL_TAKEN", "An account with this e-mail already exists.");
@@ -186,7 +151,7 @@ export class SupabaseBackend implements SkyBackend {
         email: (input.email ?? "").trim().toLowerCase(),
         password: input.password ?? "",
       });
-      if (error || !data.user) throw new BackendError("INVALID_CREDENTIALS", "Incorrect e-mail or password.");
+      if (error || !data.user) throw mapSupabaseAuthError(error, "signIn");
       return { user: { id: data.user.id, email: data.user.email ?? "" } };
     },
 
