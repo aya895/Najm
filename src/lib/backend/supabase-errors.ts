@@ -12,6 +12,26 @@ const KNOWN_CODES: BackendErrorCode[] = [
   "PROVIDER_ERROR",
 ];
 
+function isNonJsonHtmlError(message: string): boolean {
+  return /<!doctype|<html\b|unexpected token\s*['"]?<['"]?|is not valid json/i.test(message);
+}
+
+function isMissingSchemaError(raw: { code?: string; message?: string } | null): boolean {
+  const code = (raw?.code ?? "").toUpperCase();
+  const message = raw?.message ?? "";
+  return (
+    code === "PGRST205" ||
+    code === "PGRST202" ||
+    code === "42P01" ||
+    code === "42883" ||
+    /could not find the (table|function) .* in the schema cache/i.test(message)
+  );
+}
+
+function isNetworkError(message: string): boolean {
+  return /fetch failed|networkerror|enotfound|econnrefused|econnreset|etimedout|timed? out/i.test(message);
+}
+
 /** Convert an RPC/PostgREST error (`'CODE: message'`) into a typed BackendError. */
 export function mapSupabaseError(error: unknown, fallback: BackendErrorCode = "PROVIDER_ERROR"): BackendError {
   if (error instanceof BackendError) return error;
@@ -24,6 +44,24 @@ export function mapSupabaseError(error: unknown, fallback: BackendErrorCode = "P
     const levelMatch = /Level (\d+)/.exec(match[2]);
     if (code === "LEVEL_LOCKED" && levelMatch) details.requiredLevel = Number(levelMatch[1]);
     return new BackendError(code, match[2], details);
+  }
+  if (isNonJsonHtmlError(message)) {
+    return new BackendError(
+      "PROVIDER_ERROR",
+      "The database service returned an invalid response (HTML instead of JSON). Check NEXT_PUBLIC_SUPABASE_URL and try again.",
+    );
+  }
+  if (isMissingSchemaError(raw)) {
+    return new BackendError(
+      "PROVIDER_ERROR",
+      "The database schema is not set up yet. Apply supabase/migrations and run npm run seed, or set SKY_BACKEND=local.",
+    );
+  }
+  if (isNetworkError(message)) {
+    return new BackendError(
+      "PROVIDER_ERROR",
+      "Could not reach the database service. Check your connection and try again.",
+    );
   }
   if (raw?.code === "PGRST116") return new BackendError("NOT_FOUND", "Not found.");
   if (raw?.code === "23505") return new BackendError("INVALID_INPUT", "That record already exists.");
@@ -40,8 +78,21 @@ function isAuthRateLimit(error: unknown): boolean {
 export function mapSupabaseAuthError(error: unknown, context: "signIn" | "signUp"): BackendError {
   if (error instanceof BackendError) return error;
   const raw = error as { status?: number; code?: string; message?: string } | null;
-  const message = (raw?.message ?? "").toLowerCase();
+  const rawMessage = raw?.message ?? "";
+  const message = rawMessage.toLowerCase();
   const code = (raw?.code ?? "").toLowerCase();
+  if (isNonJsonHtmlError(rawMessage)) {
+    return new BackendError(
+      "PROVIDER_ERROR",
+      "The authentication service returned an unexpected HTML response instead of JSON. Check NEXT_PUBLIC_SUPABASE_URL and your Supabase project status.",
+    );
+  }
+  if (isNetworkError(rawMessage)) {
+    return new BackendError(
+      "PROVIDER_ERROR",
+      "Could not reach the authentication service. Check your connection and try again.",
+    );
+  }
   if (isAuthRateLimit(error)) {
     return new BackendError("PROVIDER_ERROR", "Too many attempts right now. Please wait a few minutes and try again.");
   }

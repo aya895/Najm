@@ -101,8 +101,13 @@ export function EnvironmentPanel() {
     (async () => {
       try {
         const res = await fetch(`/api/environment?${params.toString()}`, { signal: controller.signal });
-        const data = (await res.json()) as EnvironmentSnapshot & { ok?: boolean; error?: string };
-        if (!res.ok || data.ok !== true) throw new Error(data.error ?? "Conditions could not be loaded.");
+        let data: (EnvironmentSnapshot & { ok?: boolean; error?: string }) | null = null;
+        try {
+          data = (await res.json()) as EnvironmentSnapshot & { ok?: boolean; error?: string };
+        } catch {
+          throw new Error("Conditions could not be loaded.");
+        }
+        if (!res.ok || !data || data.ok !== true) throw new Error(data?.error ?? "Conditions could not be loaded.");
         setSnapshot(data);
         setLoading(false);
       } catch (err) {

@@ -29,12 +29,21 @@ export async function GET(request: NextRequest) {
   const code = url.searchParams.get("code");
   const tokenHash = url.searchParams.get("token_hash");
   const type = url.searchParams.get("type");
+  const explicitBackend = process.env.SKY_BACKEND?.trim().toLowerCase();
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
   const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
-  if (!supabaseUrl || !supabaseKey) return redirectTo("/login", { error: "confirmation", next });
+  if (explicitBackend === "local" || !supabaseUrl || !supabaseKey) {
+    return redirectTo("/login", { error: "confirmation", next });
+  }
+  let normalizedUrl: string;
+  try {
+    normalizedUrl = new URL(supabaseUrl).origin;
+  } catch {
+    return redirectTo("/login", { error: "confirmation", next });
+  }
 
   const cookieStore = await cookies();
-  const supabase = createServerClient(supabaseUrl, supabaseKey, {
+  const supabase = createServerClient(normalizedUrl, supabaseKey, {
     cookies: {
       getAll() {
         return cookieStore.getAll();

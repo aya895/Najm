@@ -35,8 +35,21 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
   // Respect SKY_BACKEND=local even when Supabase credentials happen to be present in the env.
   if (explicitBackend !== "local" && supabaseUrl && supabaseKey) {
+    let normalizedUrl: string | null = null;
+    try {
+      const parsed = new URL(supabaseUrl);
+      if ((parsed.protocol === "https:" || parsed.protocol === "http:") && (parsed.pathname === "/" || parsed.pathname === "")) {
+        normalizedUrl = parsed.origin;
+      }
+    } catch {
+      normalizedUrl = null;
+    }
+    if (!normalizedUrl) {
+      if (isProtected(pathname)) return loginRedirect(request);
+      return NextResponse.next();
+    }
     let response = NextResponse.next({ request });
-    const supabase = createServerClient(supabaseUrl, supabaseKey, {
+    const supabase = createServerClient(normalizedUrl, supabaseKey, {
       cookies: {
         getAll() {
           return request.cookies.getAll();

@@ -170,8 +170,13 @@ export function UpcomingEvents({ globalEvents, signedIn = false }: { globalEvent
     (async () => {
       try {
         const res = await fetch(url, { signal: controller.signal });
-        const body = (await res.json()) as EventsResponse & { error?: string };
-        if (!res.ok || !Array.isArray(body.events)) throw new Error(body.error ?? "Events could not be loaded.");
+        let body: (EventsResponse & { error?: string }) | null = null;
+        try {
+          body = (await res.json()) as EventsResponse & { error?: string };
+        } catch {
+          throw new Error("Events could not be loaded.");
+        }
+        if (!res.ok || !body || !Array.isArray(body.events)) throw new Error(body?.error ?? "Events could not be loaded.");
         setData(body);
         setLoading(false);
       } catch (err) {

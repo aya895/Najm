@@ -6,17 +6,46 @@
  * Requires NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in the environment.
  * The service-role key is server-only — never expose it to the browser or commit it.
  */
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { CATALOG_OBJECTS } from "../src/content/catalog";
 import { BADGES } from "../src/lib/gamification/badges";
 import { validateCatalogContent } from "./validate-content";
 
+/** Load `.env.local` then `.env` without overriding variables already set in the shell. */
+function loadEnvFiles(): void {
+  for (const filename of [".env.local", ".env"]) {
+    const filePath = path.join(process.cwd(), filename);
+    if (!existsSync(filePath)) continue;
+    const content = readFileSync(filePath, "utf8");
+    for (const rawLine of content.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line || line.startsWith("#")) continue;
+      const eqIndex = line.indexOf("=");
+      if (eqIndex <= 0) continue;
+      const key = line.slice(0, eqIndex).trim();
+      let value = line.slice(eqIndex + 1).trim();
+      if (
+        (value.startsWith('"') && value.endsWith('"')) ||
+        (value.startsWith("'") && value.endsWith("'"))
+      ) {
+        value = value.slice(1, -1);
+      }
+      if (process.env[key] === undefined) {
+        process.env[key] = value;
+      }
+    }
+  }
+}
+
 async function main(): Promise<void> {
+  loadEnvFiles();
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   if (!url || !serviceKey) {
     console.error(
-      "Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY. Set both in .env.local before running `npm run seed`.",
+      "Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY. Set both in .env.local or .env before running `npm run seed`.",
     );
     process.exit(1);
   }
@@ -46,7 +75,14 @@ async function main(): Promise<void> {
   const { error: catalogError } = await supabase
     .from("catalog_objects")
     .upsert(catalogRows, { onConflict: "id" });
-  if (catalogError) throw new Error(`catalog_objects upsert failed: ${catalogError.message}`);
+  if (catalogError) {
+    if (catalogError.code === "PGRST205" || /schema cache/i.test(catalogError.message)) {
+      throw new Error(
+        `Supabase schema is not applied yet (${catalogError.message}). Apply the SQL files in supabase/migrations/ in filename order first, then re-run \`npm run seed\`.`,
+      );
+    }
+    throw new Error(`catalog_objects upsert failed: ${catalogError.message}`);
+  }
 
   // 2. Quiz questions (answer keys live only in Supabase; no client grants).
   // Rows are keyed by the unique (object_id, position) pair so question UUIDs stay stable

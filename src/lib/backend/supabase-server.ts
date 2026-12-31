@@ -26,15 +26,46 @@ import {
 } from "./types";
 import { mapSupabaseAuthError, mapSupabaseError } from "./supabase-errors";
 
-async function createSupabaseServerClient(): Promise<SupabaseClient> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) {
+function normalizeSupabaseUrl(raw: string | undefined): string {
+  const value = raw?.trim() ?? "";
+  if (!value) {
     throw new BackendError(
       "PROVIDER_ERROR",
       "Supabase is not configured (missing NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY).",
     );
   }
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new BackendError(
+      "PROVIDER_ERROR",
+      "NEXT_PUBLIC_SUPABASE_URL is not a valid URL. Use your project URL (https://<project-ref>.supabase.co).",
+    );
+  }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    throw new BackendError("PROVIDER_ERROR", "NEXT_PUBLIC_SUPABASE_URL must use http:// or https://.");
+  }
+  // Using a dashboard URL or a path prefix causes Supabase API calls to return HTML instead of JSON.
+  if (parsed.pathname !== "/" && parsed.pathname !== "") {
+    throw new BackendError(
+      "PROVIDER_ERROR",
+      "NEXT_PUBLIC_SUPABASE_URL should be your Supabase project origin (https://<project-ref>.supabase.co) without a path.",
+    );
+  }
+  return parsed.origin;
+}
+
+async function createSupabaseServerClient(): Promise<SupabaseClient> {
+  const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
+  if (!rawUrl?.trim() || !key) {
+    throw new BackendError(
+      "PROVIDER_ERROR",
+      "Supabase is not configured (missing NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY).",
+    );
+  }
+  const url = normalizeSupabaseUrl(rawUrl);
   const cookieStore = await cookies();
   return createServerClient(url, key, {
     cookies: {
@@ -54,10 +85,15 @@ async function createSupabaseServerClient(): Promise<SupabaseClient> {
 
 /** Service-role client for server-only tables (apod_cache). Returns null when no service key is set. */
 function createSupabaseAdminClient(): SupabaseClient | null {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !serviceKey) return null;
-  return createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (!rawUrl || !serviceKey) return null;
+  try {
+    const url = normalizeSupabaseUrl(rawUrl);
+    return createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  } catch {
+    return null;
+  }
 }
 
 type ProfileRow = {
@@ -181,10 +217,14 @@ export class SupabaseBackend implements SkyBackend {
       .maybeSingle();
     if (error) throw mapSupabaseError(error);
     if (!data) {
-      // The trigger normally creates the row; self-heal once if it is missing.
+      // The trigger normally creates the row; self-heal once if it is missing (requires
+      // profiles_insert_own policy or service-role backfill for pre-trigger accounts).
+      const rawName = (userData.user.user_metadata as { display_name?: unknown } | undefined)?.display_name;
+      const displayName =
+        typeof rawName === "string" && rawName.trim().length > 0 ? rawName.trim().slice(0, 60) : null;
       const { data: created, error: insertError } = await supabase
         .from("profiles")
-        .upsert({ id: userData.user.id }, { onConflict: "id" })
+        .upsert({ id: userData.user.id, display_name: displayName }, { onConflict: "id" })
         .select(
           "id, display_name, avatar_url, latitude, longitude, location_label, timezone, bortle_estimate, bortle_source, birth_date, reminder_lead_minutes, onboarded_at",
         )
@@ -211,12 +251,20 @@ export class SupabaseBackend implements SkyBackend {
     if (patch.bortleSource !== undefined) update.bortle_source = patch.bortleSource;
     if (patch.birthDate !== undefined) update.birth_date = patch.birthDate;
     if (patch.reminderLeadMinutes !== undefined) update.reminder_lead_minutes = patch.reminderLeadMinutes;
-    if (patch.onboarded) update.onboarded_at = new Date().toISOString();
+    if (patch.onboarded) {
+      const existing = await this.getProfile();
+      update.onboarded_at = existing?.onboardedAt ?? new Date().toISOString();
+    }
+
+    if (Object.keys(update).length === 0) {
+      const current = await this.getProfile();
+      if (!current) throw new BackendError("NOT_FOUND", "Profile not found.");
+      return current;
+    }
 
     const { data, error } = await supabase
       .from("profiles")
-      .update(update)
-      .eq("id", user.id)
+      .upsert({ id: user.id, ...update }, { onConflict: "id" })
       .select(
         "id, display_name, avatar_url, latitude, longitude, location_label, timezone, bortle_estimate, bortle_source, birth_date, reminder_lead_minutes, onboarded_at",
       )

@@ -53,8 +53,13 @@ export function LocationStep({ onContinue }: { onContinue: () => void }) {
     const timer = window.setTimeout(async () => {
       try {
         const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}`, { signal: controller.signal });
-        const data = (await res.json()) as SearchResponse & { error?: string };
-        if (!res.ok || data.mode !== "search") throw new Error(data.error ?? "Place search failed.");
+        let data: (SearchResponse & { error?: string }) | null = null;
+        try {
+          data = (await res.json()) as SearchResponse & { error?: string };
+        } catch {
+          throw new Error("Place search failed.");
+        }
+        if (!res.ok || !data || data.mode !== "search") throw new Error(data?.error ?? "Place search failed.");
         setResults(data.results);
         setSearchState("idle");
       } catch (error) {

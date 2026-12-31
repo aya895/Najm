@@ -31,6 +31,10 @@ Migrations live in `supabase/migrations/` and must be applied in filename order:
    `xp_level`, `user_xp_totals` view.
 2. `20261225000200_rpc.sql` — `record_object_view`, `get_object_quiz`, `submit_object_quiz`,
    `get_my_progress`, badge helpers and function grants.
+3. `20261228000000_apod_fallback_cache.sql` — index on `apod_cache(fetched_at desc)`.
+4. `20261228000100_quiz_stable_cache.sql` — deterministic option ordering in `get_object_quiz`.
+5. `20261231000100_profiles_insert_and_backfill.sql` — `profiles` self-insert RLS policy/grant,
+   backfill for pre-trigger `auth.users` rows, and hardened integer casts in `submit_object_quiz`.
 
 Apply with the Supabase CLI (`supabase link --project-ref <ref>` then `supabase db push`), or
 paste each file into the Supabase SQL editor in order.

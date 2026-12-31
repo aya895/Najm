@@ -49,9 +49,14 @@ export function useEventsWindow(
     (async () => {
       try {
         const res = await fetch(body, { signal: controller.signal });
-        const data = (await res.json()) as EventsResponse & { error?: string };
-        if (!res.ok || !Array.isArray(data.events))
-          throw new Error(data.error ?? "Celestial events could not be loaded.");
+        let data: (EventsResponse & { error?: string }) | null = null;
+        try {
+          data = (await res.json()) as EventsResponse & { error?: string };
+        } catch {
+          throw new Error("Celestial events could not be loaded.");
+        }
+        if (!res.ok || !data || !Array.isArray(data.events))
+          throw new Error(data?.error ?? "Celestial events could not be loaded.");
         setState({ data, loading: false, error: null });
       } catch (error) {
         if (controller.signal.aborted) return;
