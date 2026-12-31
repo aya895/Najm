@@ -1,69 +1,94 @@
-import Image from "next/image";
+import type { Metadata } from "next";
+import { getImageCredit } from "@/content/image-credits";
+import { CATALOG_OBJECTS_BY_ID } from "@/content/server";
+import { toPublicObject } from "@/features/catalog/public";
+import { getObjectStatus } from "@/features/catalog/status";
+import { DEFAULT_LOCATION } from "@/features/location/types";
+import { LandingCta } from "@/features/landing/components/cta-band";
+import { HowItWorks, IdealVsReal } from "@/features/landing/components/explainers";
+import { FeaturedDiscoveries, type FeaturedObject } from "@/features/landing/components/featured-discoveries";
+import { LandingHero } from "@/features/landing/components/hero";
+import { UpcomingEvents } from "@/features/landing/components/upcoming-events";
+import { getBackend } from "@/lib/backend/server";
+import { resolveViewer } from "@/lib/backend/viewer";
+import { computeEvents } from "@/lib/events/compute";
+import type { SkyEvent } from "@/lib/events/types";
 
-export default function Home() {
+export const metadata: Metadata = {
+  title: "Najm",
+  description:
+    "Explore a live 3D night sky tailored to your location, discover celestial objects, and track upcoming eclipses, meteor showers, and planetary gatherings.",
+};
+
+const FEATURED_IDS = ["moon", "jupiter", "sirius", "saturn"] as const;
+
+function effectiveTime(event: SkyEvent): number {
+  return new Date(event.visibility.bestTimeUtc ?? event.peakUtc).getTime();
+}
+
+function globalUpcomingEvents(now: number): SkyEvent[] {
+  const from = new Date(now - 6 * 3_600_000);
+  const to = new Date(now + 120 * 86_400_000);
+  try {
+    return computeEvents({
+      from,
+      to,
+      location: DEFAULT_LOCATION,
+    })
+      .filter((event) => effectiveTime(event) >= now - 6 * 3_600_000)
+      .sort((a, b) => effectiveTime(a) - effectiveTime(b))
+      .slice(0, 3);
+  } catch {
+    return [];
+  }
+}
+
+export default async function HomePage() {
+  const backend = await getBackend();
+  const viewer = await resolveViewer(backend);
+  const signedIn = Boolean(viewer);
+  const level = viewer?.levelProgress.level ?? 1;
+  const unlockedIds = new Set(
+    (viewer?.progress.progress ?? []).filter((item) => item.unlockedAt != null).map((item) => item.objectId),
+  );
+
+  const featured: FeaturedObject[] = FEATURED_IDS.flatMap((id) => {
+    const object = CATALOG_OBJECTS_BY_ID[id];
+    if (!object) return [];
+    return [
+      {
+        object: toPublicObject(object),
+        status: getObjectStatus(object, level, unlockedIds),
+        credit: getImageCredit(object.id),
+      },
+    ];
+  });
+
+  // eslint-disable-next-line react-hooks/purity
+  const globalEvents = globalUpcomingEvents(Date.now());
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+    <div className="flex-1 pb-20 md:pb-0" data-testid="landing-page">
+      <LandingHero
+        user={
+          viewer
+            ? {
+                email: viewer.user.email,
+                displayName: viewer.profile.displayName,
+                avatarUrl: viewer.profile.avatarUrl,
+              }
+            : null
+        }
+      />
+
+      <div className="mx-auto max-w-[1280px] space-y-16 px-4 py-14 sm:px-6 lg:space-y-24 lg:px-8 lg:py-20">
+        <UpcomingEvents globalEvents={globalEvents} signedIn={signedIn} />
+        <FeaturedDiscoveries items={featured} signedIn={signedIn} />
+        <HowItWorks signedIn={signedIn} />
+        <IdealVsReal />
+      </div>
+
+      <LandingCta signedIn={signedIn} />
     </div>
   );
 }

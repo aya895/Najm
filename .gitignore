@@ -1,6 +1,4 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
-
-# dependencies
+# Dependencies
 /node_modules
 /.pnp
 .pnp.*
@@ -10,32 +8,97 @@
 !.yarn/releases
 !.yarn/versions
 
-# testing
-/coverage
-
-# next.js
+# Next.js build output
 /.next/
 /out/
-
-# production
 /build
+next-env.d.ts
+*.tsbuildinfo
 
-# misc
-.DS_Store
-*.pem
+# Production / deployment local state
+.vercel
+.netlify
 
-# debug
+# Runtime data (local SQLite backend)
+/.data/
+*.sqlite
+*.sqlite3
+*.db
+
+# Environment files — commit .env.example only
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Testing
+/coverage
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+
+# Logs
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
+*.log
 
-# env files (can opt-in for committing if needed)
-.env*
+# OS / editor files
+.DS_Store
+Thumbs.db
+*.pem
 
-# vercel
-.vercel
+# Local AI agent configuration and tooling state
+AGENTS.md
+AGENT.md
+CLAUDE.md
+CLAUDE.local.md
+GEMINI.md
+COPILOT.md
+copilot-instructions.md
+.github/copilot-instructions.md
+.github/agents/
+.github/instructions/
+.github/prompts/
+.github/skills/
+.github/modernize/
+.cursorrules
+.windsurfrules
+.clinerules
+.roomodes
+*.agent.md
+*.instructions.md
+*.prompt.md
+**/SKILL.md
+.agent/
+.agents/
+.codex/
+.claude/
+.claude-code/
+.cursor/
+.continue/
+.cline/
+.clinerules/
+.roo/
+.roomodes/
+.gemini/
+.windsurf/
+.opencode/
+.unslop-anything/
+skills/
+**/skills/
 
-# typescript
-*.tsbuildinfo
-next-env.d.ts
+# MCP server configuration and local state
+.mcp.json
+.mcp/
+.vscode/mcp.json
+.cursor/mcp.json
+.claude/mcp.json
+.opencode/mcp.json
+mcp.json
+**/.mcp.json
+**/.mcp/
+**/mcp.json
+**/mcp.local.json
